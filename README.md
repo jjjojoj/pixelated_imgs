@@ -11,6 +11,10 @@ This project began as a single experimental script. It has now been refactored
 into a cleaner, testable package with a proper command-line interface, reusable
 rendering API, and automated test workflow.
 
+The latest pass also gives the default renders a stronger visual direction:
+smaller grids, softer spacing, richer backgrounds, and more deliberate tile and
+circle styling.
+
 ## Highlights
 
 - Installable package with `pyproject.toml`
@@ -21,18 +25,13 @@ rendering API, and automated test workflow.
 
 ## Example Output
 
-Original image:
+Example source:
 
-![Original image](https://github.com/jjjojoj/pixelated_imgs/assets/88077783/4bbeab13-7937-41d8-bf20-64377d636cb6)
+![Example source](examples/showcase-source.png)
 
-Generated styles:
+Default render set:
 
-| Style | Preview |
-| --- | --- |
-| `dots-black` | ![dots-black](https://github.com/jjjojoj/pixelated_imgs/assets/88077783/10a2541f-23e1-44f7-9715-ae4d0afbe194) |
-| `circles-black` | ![circles-black](https://github.com/jjjojoj/pixelated_imgs/assets/88077783/6dac7e0e-1915-4f18-92d8-3930ebb88504) |
-| `dots-average` | ![dots-average](https://github.com/jjjojoj/pixelated_imgs/assets/88077783/38b54fa6-62dd-4951-b035-44db76a29c2f) |
-| `outlined-mosaic` | ![outlined-mosaic](https://github.com/jjjojoj/pixelated_imgs/assets/88077783/2ea0adc1-1896-4be3-91bf-bb644327a38d) |
+![Preview grid](examples/showcase-grid.png)
 
 ## Installation
 
@@ -82,18 +81,18 @@ files to `./output`.
 
 | Style | Description | Legacy Alias |
 | --- | --- | --- |
-| `dots-black` | Circular dots sampled from the image on a black background | `c_b_b` |
-| `circles-black` | Circular cutouts pasted onto a black background | `s_i_c` |
-| `dots-average` | Circular dots on top of the image-wide average color | `p_c_i_b` |
-| `outlined-mosaic` | Blocky mosaic tiles with circle outlines | `p_w_c` |
+| `dots-black` | Matte dot field on a deep ink background | `c_b_b` |
+| `circles-black` | Circular cutouts with more depth and spacing on dark ground | `s_i_c` |
+| `dots-average` | Soft poster-like dots on a tone-matched gradient background | `p_c_i_b` |
+| `outlined-mosaic` | Rounded mosaic tiles with ring details and subtle depth | `p_w_c` |
 
 ## CLI Usage
 
 ```bash
 pixelated-imgs SOURCE \
   --output-dir output \
-  --radius 30 \
-  --gap 4 \
+  --radius 18 \
+  --gap 6 \
   --style dots-black \
   --style outlined-mosaic
 ```
@@ -103,6 +102,12 @@ Useful options:
 - `--recursive` to scan nested folders
 - `--overwrite` to replace existing generated files
 - `--outline-width` to control the outlined mosaic stroke
+
+Default values are tuned for a denser, more poster-like look:
+
+- `radius=18`
+- `gap=6`
+- `outline-width=2`
 
 Supported input formats:
 

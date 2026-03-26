@@ -2,17 +2,21 @@
 
 from __future__ import annotations
 
+import colorsys
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 from typing import Iterable, Iterator
 
-from PIL import Image, ImageDraw, ImageStat
+from PIL import Image, ImageDraw, ImageFilter, ImageStat
 
 
 Color = tuple[int, int, int]
 SUPPORTED_EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp", ".webp"}
-BLACK: Color = (0, 0, 0)
+WHITE: Color = (255, 255, 255)
+INK: Color = (18, 18, 24)
+DEEP_INK: Color = (8, 10, 16)
+PAPER: Color = (244, 236, 224)
 
 
 class Style(str, Enum):
@@ -46,9 +50,9 @@ STYLE_ALIASES = {
 class RenderConfig:
     """Configuration shared by all render styles."""
 
-    radius: int = 30
-    gap: int = 4
-    outline_width: int = 1
+    radius: int = 18
+    gap: int = 6
+    outline_width: int = 2
 
     def __post_init__(self) -> None:
         if self.radius < 1:
@@ -183,70 +187,164 @@ def render_style(image: Image.Image, style: Style, config: RenderConfig) -> Imag
 
 
 def render_dots_on_black(image: Image.Image, config: RenderConfig) -> Image.Image:
-    output = Image.new("RGB", image.size, BLACK)
+    accent = sample_region_color(image, method="mean")
+    output = create_vertical_gradient(
+        image.size,
+        top=blend_color(INK, accent, 0.08),
+        bottom=blend_color(DEEP_INK, accent, 0.04),
+    ).convert("RGBA")
+    shadow_layer = Image.new("RGBA", image.size, (0, 0, 0, 0))
+    shadow_draw = ImageDraw.Draw(shadow_layer)
     draw = ImageDraw.Draw(output)
     step = config.diameter + config.gap
     for box in iter_boxes(image.size, step=step, box_size=config.diameter):
-        draw.ellipse(
-            to_draw_box(box),
-            fill=sample_region_color(image.crop(box), method="median"),
+        shape_box = centered_box(box, scale=0.82)
+        shadow_draw.ellipse(
+            to_draw_box(offset_box(shape_box, dy=max(1, config.gap // 2))),
+            fill=(0, 0, 0, 110),
         )
-    return output
+    output.alpha_composite(shadow_layer.filter(ImageFilter.GaussianBlur(radius=5)))
+
+    for box in iter_boxes(image.size, step=step, box_size=config.diameter):
+        shape_box = centered_box(box, scale=0.82)
+        color = enhance_color(
+            sample_region_color(image.crop(box), method="median"),
+            saturation=1.18,
+            lightness=1.02,
+        )
+        draw.ellipse(
+            to_draw_box(shape_box),
+            fill=color,
+            outline=blend_color(color, PAPER, 0.18),
+            width=1,
+        )
+    return output.convert("RGB")
 
 
 def render_circles_on_black(image: Image.Image, config: RenderConfig) -> Image.Image:
-    output = Image.new("RGB", image.size, BLACK)
+    accent = sample_region_color(image, method="mean")
+    output = create_vertical_gradient(
+        image.size,
+        top=blend_color(INK, accent, 0.12),
+        bottom=blend_color(DEEP_INK, accent, 0.06),
+    ).convert("RGBA")
+    shadow_layer = Image.new("RGBA", image.size, (0, 0, 0, 0))
+    shadow_draw = ImageDraw.Draw(shadow_layer)
+    draw = ImageDraw.Draw(output)
     step = config.diameter + config.gap
     for box in iter_boxes(image.size, step=step, box_size=config.diameter):
-        region = image.crop(box).convert("RGB")
-        mask = Image.new("L", region.size, 0)
+        shape_box = centered_box(box, scale=0.9)
+        shadow_draw.ellipse(
+            to_draw_box(offset_box(shape_box, dy=max(1, config.gap // 3))),
+            fill=(0, 0, 0, 95),
+        )
+    output.alpha_composite(shadow_layer.filter(ImageFilter.GaussianBlur(radius=4)))
+
+    for box in iter_boxes(image.size, step=step, box_size=config.diameter):
+        shape_box = centered_box(box, scale=0.9)
+        width, height = box_dimensions(shape_box)
+        region = image.crop(box).resize((width, height), Image.Resampling.LANCZOS)
+        region = region.convert("RGBA")
+        mask = Image.new("L", (width, height), 0)
         ImageDraw.Draw(mask).ellipse(
-            (0, 0, max(region.width - 1, 0), max(region.height - 1, 0)),
+            (0, 0, max(width - 1, 0), max(height - 1, 0)),
             fill=255,
         )
-        output.paste(region, box[:2], mask)
-    return output
+        region.putalpha(mask)
+        output.alpha_composite(region, dest=shape_box[:2])
+        rim_color = blend_color(sample_region_color(image.crop(box), method="mean"), PAPER, 0.18)
+        draw.ellipse(to_draw_box(shape_box), outline=rim_color, width=1)
+    return output.convert("RGB")
 
 
 def render_dots_on_average_background(
     image: Image.Image, config: RenderConfig
 ) -> Image.Image:
-    output = Image.new("RGB", image.size, sample_region_color(image, method="mean"))
+    average = sample_region_color(image, method="mean")
+    background = create_vertical_gradient(
+        image.size,
+        top=blend_color(average, PAPER, 0.62),
+        bottom=blend_color(enhance_color(average, saturation=0.9, lightness=0.86), INK, 0.18),
+    )
+    output = background.convert("RGBA")
+    shadow_layer = Image.new("RGBA", image.size, (0, 0, 0, 0))
+    shadow_draw = ImageDraw.Draw(shadow_layer)
     draw = ImageDraw.Draw(output)
     step = config.diameter + config.gap
     for box in iter_boxes(image.size, step=step, box_size=config.diameter):
-        draw.ellipse(
-            to_draw_box(box),
-            fill=sample_region_color(image.crop(box), method="mean"),
+        shape_box = centered_box(box, scale=0.78)
+        shadow_draw.ellipse(
+            to_draw_box(offset_box(shape_box, dy=max(1, config.gap // 2))),
+            fill=(0, 0, 0, 45),
         )
-    return output
+    output.alpha_composite(shadow_layer.filter(ImageFilter.GaussianBlur(radius=5)))
+
+    for box in iter_boxes(image.size, step=step, box_size=config.diameter):
+        shape_box = centered_box(box, scale=0.78)
+        color = enhance_color(
+            sample_region_color(image.crop(box), method="mean"),
+            saturation=1.25,
+            lightness=0.98,
+        )
+        draw.ellipse(
+            to_draw_box(shape_box),
+            fill=color,
+            outline=blend_color(color, INK, 0.22),
+            width=1,
+        )
+    return output.convert("RGB")
 
 
 def render_outlined_mosaic(image: Image.Image, config: RenderConfig) -> Image.Image:
     cell_size = config.diameter
-    inset = min(config.gap // 2, max(config.radius - 1, 0))
-
-    output = Image.new("RGB", image.size)
+    average = sample_region_color(image, method="mean")
+    output = create_vertical_gradient(
+        image.size,
+        top=blend_color(average, PAPER, 0.48),
+        bottom=blend_color(average, DEEP_INK, 0.16),
+    ).convert("RGBA")
+    shadow_layer = Image.new("RGBA", image.size, (0, 0, 0, 0))
+    shadow_draw = ImageDraw.Draw(shadow_layer)
     draw = ImageDraw.Draw(output)
     for box in iter_boxes(image.size, step=cell_size, box_size=cell_size):
-        draw.rectangle(
-            to_draw_box(box),
-            fill=sample_region_color(image.crop(box), method="mean"),
+        tile_box = centered_box(box, scale=0.92)
+        corner_radius = max(2, min(tile_box[2] - tile_box[0], tile_box[3] - tile_box[1]) // 5)
+        shadow_draw.rounded_rectangle(
+            to_draw_box(offset_box(tile_box, dy=max(1, config.gap // 3))),
+            radius=corner_radius,
+            fill=(0, 0, 0, 65),
+        )
+    output.alpha_composite(shadow_layer.filter(ImageFilter.GaussianBlur(radius=4)))
+
+    for box in iter_boxes(image.size, step=cell_size, box_size=cell_size):
+        tile_box = centered_box(box, scale=0.92)
+        tile_color = enhance_color(
+            sample_region_color(image.crop(box), method="mean"),
+            saturation=1.1,
+            lightness=0.94,
+        )
+        corner_radius = max(2, min(tile_box[2] - tile_box[0], tile_box[3] - tile_box[1]) // 5)
+        draw.rounded_rectangle(
+            to_draw_box(tile_box),
+            radius=corner_radius,
+            fill=tile_color,
+            outline=blend_color(tile_color, INK, 0.3),
+            width=1,
         )
 
-        outline_box = (
-            box[0] + inset,
-            box[1] + inset,
-            box[2] - inset,
-            box[3] - inset,
-        )
-        if outline_box[2] > outline_box[0] and outline_box[3] > outline_box[1]:
+        ring_box = centered_box(tile_box, scale=0.62)
+        if ring_box[2] > ring_box[0] and ring_box[3] > ring_box[1]:
             draw.ellipse(
-                to_draw_box(outline_box),
-                outline=BLACK,
+                to_draw_box(ring_box),
+                outline=blend_color(tile_color, INK, 0.56),
                 width=config.outline_width,
             )
-    return output
+            highlight_box = centered_box(ring_box, scale=0.28)
+            draw.ellipse(
+                to_draw_box(offset_box(highlight_box, dx=-1, dy=-1)),
+                fill=blend_color(tile_color, WHITE, 0.18),
+            )
+    return output.convert("RGB")
 
 
 def iter_boxes(
@@ -281,6 +379,83 @@ def sample_region_color(region: Image.Image, *, method: str = "mean") -> Color:
     else:
         raise ValueError(f"unsupported color sampling method: {method}")
     return tuple(int(round(channel)) for channel in values)
+
+
+def create_vertical_gradient(
+    size: tuple[int, int], *, top: Color, bottom: Color
+) -> Image.Image:
+    """Create a simple vertical gradient image."""
+
+    width, height = size
+    gradient = Image.new("RGB", size)
+    draw = ImageDraw.Draw(gradient)
+    for y in range(height):
+        ratio = 0 if height <= 1 else y / (height - 1)
+        draw.line((0, y, width, y), fill=blend_color(top, bottom, ratio))
+    return gradient
+
+
+def enhance_color(color: Color, *, saturation: float, lightness: float) -> Color:
+    """Apply a small HLS adjustment to make the palette feel more intentional."""
+
+    red, green, blue = (channel / 255 for channel in color)
+    hue, luminance, sat = colorsys.rgb_to_hls(red, green, blue)
+    sat = clamp_float(sat * saturation)
+    luminance = clamp_float(luminance * lightness)
+    enhanced = colorsys.hls_to_rgb(hue, luminance, sat)
+    return tuple(int(round(channel * 255)) for channel in enhanced)
+
+
+def blend_color(start: Color, end: Color, ratio: float) -> Color:
+    """Blend two RGB colors together."""
+
+    ratio = clamp_float(ratio)
+    return tuple(
+        int(round(a + (b - a) * ratio))
+        for a, b in zip(start, end)
+    )
+
+
+def clamp_float(value: float) -> float:
+    return max(0.0, min(1.0, value))
+
+
+def box_dimensions(box: tuple[int, int, int, int]) -> tuple[int, int]:
+    return (max(1, box[2] - box[0]), max(1, box[3] - box[1]))
+
+
+def centered_box(
+    box: tuple[int, int, int, int],
+    *,
+    scale: float,
+) -> tuple[int, int, int, int]:
+    """Return a smaller box centered inside the given crop-style box."""
+
+    left, top, right, bottom = box
+    width = max(1, right - left)
+    height = max(1, bottom - top)
+    target_width = max(1, int(round(width * scale)))
+    target_height = max(1, int(round(height * scale)))
+    offset_x = max(0, (width - target_width) // 2)
+    offset_y = max(0, (height - target_height) // 2)
+    return (
+        left + offset_x,
+        top + offset_y,
+        left + offset_x + target_width,
+        top + offset_y + target_height,
+    )
+
+
+def offset_box(
+    box: tuple[int, int, int, int],
+    *,
+    dx: int = 0,
+    dy: int = 0,
+) -> tuple[int, int, int, int]:
+    """Shift a crop-style box by a fixed offset."""
+
+    left, top, right, bottom = box
+    return (left + dx, top + dy, right + dx, bottom + dy)
 
 
 def to_draw_box(box: tuple[int, int, int, int]) -> tuple[int, int, int, int]:

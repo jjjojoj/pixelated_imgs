@@ -31,19 +31,19 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--radius",
         type=int,
-        default=30,
+        default=18,
         help="Base radius in pixels used by the circle-based styles.",
     )
     parser.add_argument(
         "--gap",
         type=int,
-        default=4,
+        default=6,
         help="Spacing between generated shapes in pixels.",
     )
     parser.add_argument(
         "--outline-width",
         type=int,
-        default=1,
+        default=2,
         help="Outline width for the outlined mosaic style.",
     )
     parser.add_argument(

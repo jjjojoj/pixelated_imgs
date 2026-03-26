@@ -22,10 +22,6 @@ if __name__ == "__main__":
                 "imgs",
                 "--output-dir",
                 "output",
-                "--radius",
-                "30",
-                "--gap",
-                "4",
             ]
         )
     )

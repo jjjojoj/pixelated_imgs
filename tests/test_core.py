@@ -17,7 +17,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from pixelated_imgs import RenderConfig, Style, process_image, process_path, render_style
-from pixelated_imgs.cli import main
+from pixelated_imgs.cli import build_parser, main
 
 
 def create_sample_image(path: Path) -> None:
@@ -55,6 +55,12 @@ class RenderTests(unittest.TestCase):
             RenderConfig(radius=4, gap=-1)
         with self.assertRaises(ValueError):
             RenderConfig(radius=4, outline_width=0)
+
+    def test_cli_defaults_match_tuned_render_defaults(self) -> None:
+        args = build_parser().parse_args([])
+        self.assertEqual(args.radius, 18)
+        self.assertEqual(args.gap, 6)
+        self.assertEqual(args.outline_width, 2)
 
     def test_process_image_writes_selected_styles(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
