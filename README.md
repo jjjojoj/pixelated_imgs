@@ -25,13 +25,18 @@ circle styling.
 
 ## Example Output
 
-Example source:
+Original image:
 
-![Example source](examples/showcase-source.png)
+![Original image](https://github.com/jjjojoj/pixelated_imgs/assets/88077783/4bbeab13-7937-41d8-bf20-64377d636cb6)
 
-Default render set:
+Generated styles:
 
-![Preview grid](examples/showcase-grid.png)
+| Style | Preview |
+| --- | --- |
+| `dots-black` | ![dots-black](https://github.com/jjjojoj/pixelated_imgs/assets/88077783/10a2541f-23e1-44f7-9715-ae4d0afbe194) |
+| `circles-black` | ![circles-black](https://github.com/jjjojoj/pixelated_imgs/assets/88077783/6dac7e0e-1915-4f18-92d8-3930ebb88504) |
+| `dots-average` | ![dots-average](https://github.com/jjjojoj/pixelated_imgs/assets/88077783/38b54fa6-62dd-4951-b035-44db76a29c2f) |
+| `outlined-mosaic` | ![outlined-mosaic](https://github.com/jjjojoj/pixelated_imgs/assets/88077783/2ea0adc1-1896-4be3-91bf-bb644327a38d) |
 
 ## Installation
 
